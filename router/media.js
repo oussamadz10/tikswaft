@@ -264,7 +264,7 @@ async function prepare(body) {
                 file = await runFfmpeg(src, path.join(dir, 'trimmed.mp4'), (c) => c
                     .setStartTime(offset).setDuration(len)
                     .videoCodec('libx264').audioCodec('aac')
-                    .outputOptions(['-preset', 'veryfast', '-crf', '23', '-movflags', '+faststart']));
+                    .outputOptions(['-preset', 'ultrafast', '-crf', '23', '-threads', String(process.env.FFMPEG_THREADS || 1), '-movflags', '+faststart']));   // low memory: the free instance has 512 MB
                 filename = `${base}_trim_${Math.floor(start)}s-${Math.floor(start + len)}s.mp4`;
             } else {
                 if (item.type === 'image') throw badRequest('This item is a photo. Use the image download button.');
