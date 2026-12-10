@@ -19,6 +19,7 @@ const ffmpeg = require('fluent-ffmpeg');
 const ytdlp = require('../lib/ytdlp');
 const { resolve, friendlyError, youtubeId, BROWSER_UA, detectPlatform } = require('../lib/resolvers');
 const worker = require('../lib/worker');
+const { capStream } = require('../lib/limits');
 
 if (ytdlp.ffmpegPath) ffmpeg.setFfmpegPath(ytdlp.ffmpegPath);
 
@@ -31,6 +32,7 @@ const MAX_VIDEO_SECONDS = Number(process.env.MAX_VIDEO_SECONDS || 3600);   // 1 
 const MAX_AUDIO_SECONDS = Number(process.env.MAX_AUDIO_SECONDS || 3 * 3600);
 const MAX_TRIM_SECONDS = Number(process.env.MAX_TRIM_SECONDS || 600);
 const FILE_TTL_MS = 20 * 60 * 1000;
+const MAX_DOWNLOAD_BYTES = Number(process.env.MAX_DOWNLOAD_BYTES || 1536 * 1024 * 1024);   // 1.5 GB
 const PREFIX = { youtube: 'youswaft', instagram: 'inswaft', facebook: 'faceswaft', x: 'xswaft', pinterest: 'pinswaft', xiaohongshu: 'redswaft', tiktok: 'tikswaft', snapchat: 'snapswaft', threads: 'threadswaft' };
 
 // ---------- small job queue (free Render instance: keep heavy work limited) ----------
@@ -100,10 +102,9 @@ async function fetchToFile(url, dest, referer) {
             });
             await new Promise((ok, fail) => {
                 const out = fs.createWriteStream(dest);
-                res.data.pipe(out);
+                capStream(res.data, MAX_DOWNLOAD_BYTES).on('error', fail).pipe(out);
                 out.on('finish', ok);
                 out.on('error', fail);
-                res.data.on('error', fail);
             });
             if (!fs.statSync(dest).size) throw new Error('Downloaded file is empty');
             return { file: dest, contentType: res.headers['content-type'] || '' };
@@ -290,7 +291,9 @@ function sendError(res, err, asHtml) {
         const safe = msg.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
         return res.status(status).type('html').send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Download error</title><body style="background:#0b0b0e;color:#fff;font-family:Arial,sans-serif;text-align:center;padding:60px 20px"><h2>Download failed</h2><p style="color:#bbb">${safe}</p><p><a style="color:#25f4ee" href="javascript:history.back()">Go back</a></p></body>`);
     }
-    res.status(status).json({ success: false, error: msg, detail: err.detail || (err.status ? undefined : String(err.message || '').slice(0, 400)) });
+    // Technical details stay in the server logs unless DEBUG_ERRORS=1
+    const detail = process.env.DEBUG_ERRORS === '1' ? (err.detail || (err.status ? undefined : String(err.message || '').slice(0, 400))) : undefined;
+    res.status(status).json({ success: false, error: msg, detail });
 }
 
 // ---------- routes ----------
@@ -327,7 +330,7 @@ router.post('/info', async (req, res) => {
             thumbnail: info.thumbnail,
             duration: info.duration,
             warning: info.error || null,
-            detail: info.detail || undefined,
+            detail: process.env.DEBUG_ERRORS === '1' ? (info.detail || undefined) : undefined,
             hasAudio: !!info.audioUrl || info.media.some((m) => m.type === 'video'),
             media: info.media.map((m) => ({
                 index: m.index, type: m.type, thumbnail: m.thumbnail || info.thumbnail,
@@ -348,7 +351,7 @@ router.post('/prepare', async (req, res) => {
 });
 
 router.get('/file/:token', (req, res) => {
-    const f = files.get(req.params.token);
+    const f = /^[a-f0-9]{32}$/.test(req.params.token) ? files.get(req.params.token) : null;
     if (!f || !fs.existsSync(f.file)) return sendError(res, Object.assign(new Error('This download link expired. Please start the download again.'), { status: 404 }), true);
     res.download(f.file, f.filename);
 });

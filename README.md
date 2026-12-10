@@ -32,7 +32,15 @@ GET  /api/media/file/:token
 GET  /api/media/direct?url=...&type=video
 ```
 
-Legacy TikTok routes used by the website and the Android app are served at `/` and `/api/tiktok`.
+Legacy TikTok routes used by the Android app are served at `/` and `/api/tiktok`.
+
+### Security
+
+- Outbound requests cannot reach private or internal addresses (`lib/netguard.js`, SSRF guard, redirects included).
+- Per-IP rate limits on downloads, link analysis and images (`lib/limits.js`; `RL_HEAVY`, `RL_LIGHT`, `RL_IMAGES`, `RATE_LIMIT=off`).
+- CORS limited to tikswaft.com (`CORS_ORIGINS`); the Android app and direct links are unaffected.
+- `/image-direct` only fetches TikTok CDN images (`EXTRA_IMAGE_HOSTS` to add hosts); downloads are size-capped (`MAX_DOWNLOAD_BYTES`, `MAX_TIKTOK_BYTES`).
+- Error details stay in the logs unless `DEBUG_ERRORS=1`.
 
 ### Environment variables (optional)
 
