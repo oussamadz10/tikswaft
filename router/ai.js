@@ -1,7 +1,7 @@
 // AI tools
 //   GET  /api/ai/quota                         -> { success, remaining, daily, maxMinutes }
-//   POST /api/ai/transcribe { url, index, lang }
-//        -> { success, language, duration, text, srt, translation: { lang, text, srt, partial } | null, remaining }
+//   POST /api/ai/transcribe { url, index, modes: [text|translate|summary|social], lang, uiLang, platform: tiktok|reels|shorts }
+//        -> { success, language, duration, text, srt, translation | null, summary: [{time, point}] | null, social: {title, description, hashtags} | null, remaining }
 'use strict';
 
 const express = require('express');
@@ -67,7 +67,14 @@ router.post('/transcribe', async (req, res) => {
     const body = req.body || {};
     const url = typeof body.url === 'string' ? body.url.trim().slice(0, 2000) : '';
     const index = Math.min(50, Math.max(0, parseInt(body.index, 10) || 0));
-    const lang = typeof body.lang === 'string' && ai.LANGS[body.lang] ? body.lang : '';
+    const modes = new Set((Array.isArray(body.modes) ? body.modes : ['text', 'translate']).filter((m) => ['text', 'translate', 'summary', 'social'].includes(m)));
+    if (!modes.size) modes.add('text');
+    const lang = modes.has('translate') && typeof body.lang === 'string' && ai.LANGS[body.lang] ? body.lang : '';
+    const opts = {
+        to: lang, summary: modes.has('summary'), social: modes.has('social'),
+        uiLang: typeof body.uiLang === 'string' && ai.LANGS[body.uiLang] ? body.uiLang : 'en',
+        platform: ai.PLATFORM[body.platform] ? body.platform : 'tiktok'
+    };
     if (!ai.configured()) return fail(res, Object.assign(new Error('The AI service is not available yet.'), { status: 503 }));
     if (!/^https?:\/\//i.test(url) || !detectPlatform(url)) return fail(res, Object.assign(new Error('Paste a valid TikTok, YouTube, Instagram, Facebook, X, Threads, Snapchat, Pinterest or RedNote link.'), { status: 400 }));
     if (running >= MAX_AI_JOBS) return fail(res, Object.assign(new Error('Many people are using the AI right now. Please try again in a minute.'), { status: 503 }));
@@ -83,7 +90,7 @@ router.post('/transcribe', async (req, res) => {
         if (!got) got = await media.prepareAudio(url, index, MAX_SECONDS);
         const small = await shrink(got.file, path.join(got.dir, 'ai.mp3'));
         const gem = ai.provider() === 'gemini';
-        const tr = gem ? await ai.geminiTranscribe(small, lang) : await ai.transcribe(small);
+        const tr = gem ? await ai.geminiTranscribe(small, opts) : await ai.transcribe(small);
         if (!tr.text) throw Object.assign(new Error('No speech was found in this video.'), { status: 422 });
 
         let translation = null;
@@ -91,9 +98,10 @@ router.post('/transcribe', async (req, res) => {
             const t = gem ? tr.translated : await ai.translate(tr.segments, lang);
             if (t) translation = { lang, text: t.texts.join(' ').replace(/\s+/g, ' ').trim(), srt: ai.toSrt(tr.segments, t.texts), partial: t.partial };
         }
+        const extras = gem ? { summary: tr.summary, social: tr.social } : await ai.textExtras(tr.segments, opts);
         res.json({
             success: true, language: tr.language, duration: Math.round(tr.duration), truncated: tr.duration >= MAX_SECONDS - 1,
-            text: tr.text, srt: ai.toSrt(tr.segments), translation, remaining: ai.quota(ip)
+            text: tr.text, srt: ai.toSrt(tr.segments), translation, summary: extras.summary, social: extras.social, remaining: ai.quota(ip)
         });
     } catch (e) {
         refund();

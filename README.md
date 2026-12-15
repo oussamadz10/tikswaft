@@ -36,8 +36,8 @@ AI transcript (Google Gemini with `GEMINI_API_KEY`, or Groq with `GROQ_API_KEY`)
 
 ```
 GET  /api/ai/quota                                       -> { remaining, daily, maxMinutes, enabled }
-POST /api/ai/transcribe  { "url": "...", "index": 0, "lang": "ar" }
-     -> { text, srt, language, duration, translation: { lang, text, srt } | null, remaining }
+POST /api/ai/transcribe  { "url": "...", "modes": ["text","translate","summary","social"], "lang": "ar", "uiLang": "fr", "platform": "tiktok|reels|shorts" }
+     -> { text, srt, language, duration, translation | null, summary: [{time, point}] | null, social: {title, description, hashtags} | null, remaining }
 ```
 
 Gemini (`GEMINI_MODEL`, default `gemini-3.1-flash-lite`) transcribes and translates in one request; with Groq, speech to text uses `whisper-large-v3-turbo` and translation `llama-3.1-8b-instant`. 5 transcripts per visitor and per day
