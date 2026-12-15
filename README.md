@@ -32,7 +32,7 @@ GET  /api/media/file/:token
 GET  /api/media/direct?url=...&type=video
 ```
 
-AI transcript (Groq, needs `GROQ_API_KEY`):
+AI transcript (Google Gemini with `GEMINI_API_KEY`, or Groq with `GROQ_API_KEY`):
 
 ```
 GET  /api/ai/quota                                       -> { remaining, daily, maxMinutes, enabled }
@@ -40,7 +40,7 @@ POST /api/ai/transcribe  { "url": "...", "index": 0, "lang": "ar" }
      -> { text, srt, language, duration, translation: { lang, text, srt } | null, remaining }
 ```
 
-Speech to text with `whisper-large-v3-turbo`, translation with `llama-3.1-8b-instant`. 5 transcripts per visitor and per day
+Gemini (`GEMINI_MODEL`, default `gemini-3.1-flash-lite`) transcribes and translates in one request; with Groq, speech to text uses `whisper-large-v3-turbo` and translation `llama-3.1-8b-instant`. 5 transcripts per visitor and per day
 (`AI_DAILY_PER_IP`), 15 minutes per video (`AI_MAX_SECONDS`), site-wide daily cap `AI_DAILY_GLOBAL`. Audio and text are not stored.
 
 Legacy TikTok routes used by the Android app are served at `/` and `/api/tiktok`.
@@ -61,9 +61,10 @@ Legacy TikTok routes used by the Android app are served at `/` and `/api/tiktok`
 | `YTDLP_PROXY` | Proxy URL for yt-dlp |
 | `MAX_HEIGHT` | Highest video quality offered (default 1080) |
 | `MAX_JOBS` | Concurrent heavy jobs (default 2) |
-| `GROQ_API_KEY` | Groq key for the AI transcript (the tool stays off without it) |
+| `GEMINI_API_KEY` | Google Gemini key for the AI transcript (used first) |
+| `GROQ_API_KEY` | Groq key, used when no Gemini key is set (the tool stays off without a key) |
 | `AI_DAILY_PER_IP`, `AI_MAX_SECONDS`, `AI_DAILY_GLOBAL`, `AI_MAX_JOBS` | AI limits (defaults 5 / 900 / 1500 / 2) |
-| `GROQ_STT_MODEL`, `GROQ_TEXT_MODEL` | Override the Groq models |
+| `GEMINI_MODEL`, `GROQ_STT_MODEL`, `GROQ_TEXT_MODEL` | Override the models |
 
 ## Run locally
 

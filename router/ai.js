@@ -82,13 +82,14 @@ router.post('/transcribe', async (req, res) => {
         if (detectPlatform(url) === 'youtube' && worker.active()) got = await audioFromWorker(url, index);
         if (!got) got = await media.prepareAudio(url, index, MAX_SECONDS);
         const small = await shrink(got.file, path.join(got.dir, 'ai.mp3'));
-        const tr = await ai.transcribe(small);
+        const gem = ai.provider() === 'gemini';
+        const tr = gem ? await ai.geminiTranscribe(small, lang) : await ai.transcribe(small);
         if (!tr.text) throw Object.assign(new Error('No speech was found in this video.'), { status: 422 });
 
         let translation = null;
         if (lang && lang !== tr.language && tr.segments.length) {
-            const t = await ai.translate(tr.segments, lang);
-            translation = { lang, text: t.texts.join(' ').replace(/\s+/g, ' ').trim(), srt: ai.toSrt(tr.segments, t.texts), partial: t.partial };
+            const t = gem ? tr.translated : await ai.translate(tr.segments, lang);
+            if (t) translation = { lang, text: t.texts.join(' ').replace(/\s+/g, ' ').trim(), srt: ai.toSrt(tr.segments, t.texts), partial: t.partial };
         }
         res.json({
             success: true, language: tr.language, duration: Math.round(tr.duration), truncated: tr.duration >= MAX_SECONDS - 1,
