@@ -32,6 +32,17 @@ GET  /api/media/file/:token
 GET  /api/media/direct?url=...&type=video
 ```
 
+AI transcript (Groq, needs `GROQ_API_KEY`):
+
+```
+GET  /api/ai/quota                                       -> { remaining, daily, maxMinutes, enabled }
+POST /api/ai/transcribe  { "url": "...", "index": 0, "lang": "ar" }
+     -> { text, srt, language, duration, translation: { lang, text, srt } | null, remaining }
+```
+
+Speech to text with `whisper-large-v3-turbo`, translation with `llama-3.1-8b-instant`. 5 transcripts per visitor and per day
+(`AI_DAILY_PER_IP`), 15 minutes per video (`AI_MAX_SECONDS`), site-wide daily cap `AI_DAILY_GLOBAL`. Audio and text are not stored.
+
 Legacy TikTok routes used by the Android app are served at `/` and `/api/tiktok`.
 
 ### Security
@@ -50,6 +61,9 @@ Legacy TikTok routes used by the Android app are served at `/` and `/api/tiktok`
 | `YTDLP_PROXY` | Proxy URL for yt-dlp |
 | `MAX_HEIGHT` | Highest video quality offered (default 1080) |
 | `MAX_JOBS` | Concurrent heavy jobs (default 2) |
+| `GROQ_API_KEY` | Groq key for the AI transcript (the tool stays off without it) |
+| `AI_DAILY_PER_IP`, `AI_MAX_SECONDS`, `AI_DAILY_GLOBAL`, `AI_MAX_JOBS` | AI limits (defaults 5 / 900 / 1500 / 2) |
+| `GROQ_STT_MODEL`, `GROQ_TEXT_MODEL` | Override the Groq models |
 
 ## Run locally
 

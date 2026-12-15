@@ -175,7 +175,8 @@ async function getVideoFile(info, item, dir, { quality, videoOnly, section } = {
     throw err;
 }
 
-async function prepare(body) {
+async function prepare(body, opts) {
+    opts = opts || {};
     const type = String(body.type || 'video').toLowerCase();
     if (!['video', 'audio', 'mute', 'trim', 'image', 'thumbnail'].includes(type)) throw badRequest('Unknown download type');
     if (!body.url) throw badRequest('A link is required');
@@ -219,7 +220,8 @@ async function prepare(body) {
                 fs.renameSync(r.file, file);
                 filename = `${base}_${index + 1}.${ext}`;
             } else if (type === 'audio') {
-                if (duration > MAX_AUDIO_SECONDS) throw badRequest('This audio is too long (max ' + Math.round(MAX_AUDIO_SECONDS / 60) + ' minutes).');
+                const maxA = Math.min(MAX_AUDIO_SECONDS, opts.maxSeconds || Infinity);   // opts never comes from the request body
+                if (duration > maxA) throw badRequest('This audio is too long (max ' + Math.round(maxA / 60) + ' minutes).');
                 if (info.audioUrl) {
                     try {
                         file = (await fetchToFile(info.audioUrl, path.join(dir, 'audio.mp3'), info.url)).file;
@@ -370,3 +372,12 @@ router.get('/direct', async (req, res) => {
 });
 
 module.exports = router;
+// Used by the AI tools: get a local audio file for a link (the caller deletes the folder)
+module.exports.prepareAudio = async function (url, index, maxSeconds) {
+    const r = await prepare({ url, type: 'audio', index }, { maxSeconds });
+    const f = files.get(r.token);
+    files.delete(r.token);
+    return { file: f.file, dir: f.dir };
+};
+module.exports.rmDir = rmDir;
+module.exports.WORK_DIR = WORK_DIR;

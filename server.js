@@ -55,6 +55,10 @@ const tiktokRouter = require('./router/tiktok');
 app.use('/', tiktokRouter);
 app.use('/api/tiktok', tiktokRouter);
 
+// AI tools (transcript + subtitles); also limited per day inside the router
+app.use('/api/ai/transcribe', limit({ name: 'ai', max: Number(process.env.RL_AI || 10), windowMs: TEN_MIN }));
+app.use('/api/ai', require('./router/ai'));
+
 // YouTube, Instagram, Facebook, X (Twitter)
 const mediaRouter = require('./router/media');
 app.use('/api/media', mediaRouter);
