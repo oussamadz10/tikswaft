@@ -30,6 +30,7 @@ POST /api/media/info      { "url": "<post link>" }
 POST /api/media/prepare   { "url": "...", "type": "video|audio|mute|trim|image|thumbnail", "quality": 720, "index": 0, "start": 5, "duration": 10 }
 GET  /api/media/file/:token
 GET  /api/media/direct?url=...&type=video
+GET  /api/stats            -> { total, byPlatform, show, persistent, updatedAt }   (public download counter)
 ```
 
 AI transcript (Google Gemini with `GEMINI_API_KEY`, or Groq with `GROQ_API_KEY`):
@@ -65,6 +66,14 @@ Legacy TikTok routes used by the Android app are served at `/` and `/api/tiktok`
 | `GROQ_API_KEY` | Groq key, used when no Gemini key is set (the tool stays off without a key) |
 | `AI_DAILY_PER_IP`, `AI_MAX_SECONDS`, `AI_DAILY_GLOBAL`, `AI_MAX_JOBS` | AI limits (defaults 5 / 900 / 1500 / 2) |
 | `GEMINI_MODEL`, `GROQ_STT_MODEL`, `GROQ_TEXT_MODEL` | Override the models |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Where the public download counter is kept (Upstash Redis, free tier), so it survives deploys |
+| `COUNTER_FILE` | Alternative to Upstash: a JSON file on a Render persistent disk, e.g. `/var/data/counter.json`. With neither, the counter restarts at zero on each deploy |
+| `COUNTER_MIN` | The website shows the counter only from this total (default 1000) |
+| `COUNTER_FLUSH_SECONDS`, `COUNTER_KEY`, `RL_STATS` | Write interval (default 30), Redis key (default `tikswaft:downloads`), requests per IP per 10 min to `/api/stats` (default 300) |
+
+### Download counter
+
+Successful video, audio, mute and trim downloads are counted per platform (photos, thumbnails, link analysis and failures are not; no links or IPs are stored). `GET /api/stats` serves the total from memory, and the website shows it live with the snippet in [`docs/download-counter.html`](docs/download-counter.html). The total also appears in `/api/media/report` as `downloadCounter`.
 
 ## Run locally
 
