@@ -29,6 +29,7 @@ app.use((req, res, next) => {
     next();
 });
 app.use(express.json({ limit: '100kb' }));
+app.use(require('./lib/stats').middleware);
 
 if (ffmpegInstaller.path) ffmpeg.setFfmpegPath(ffmpegInstaller.path);
 

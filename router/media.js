@@ -19,6 +19,7 @@ const ffmpeg = require('fluent-ffmpeg');
 const ytdlp = require('../lib/ytdlp');
 const { resolve, friendlyError, youtubeId, BROWSER_UA, detectPlatform } = require('../lib/resolvers');
 const worker = require('../lib/worker');
+const stats = require('../lib/stats');
 const { capStream } = require('../lib/limits');
 
 if (ytdlp.ffmpegPath) ffmpeg.setFfmpegPath(ytdlp.ffmpegPath);
@@ -289,6 +290,7 @@ function sendError(res, err, asHtml) {
     const status = err.status || 500;
     const msg = err.status ? err.message : (err.message && err.message.length < 220 ? err.message : 'Server error, please try again.');
     if (status >= 500) console.error('[media] ' + (err.stack || err.message));
+    res.locals.statsDetail = err.message;
     if (asHtml) {
         const safe = msg.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
         return res.status(status).type('html').send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Download error</title><body style="background:#0b0b0e;color:#fff;font-family:Arial,sans-serif;text-align:center;padding:60px 20px"><h2>Download failed</h2><p style="color:#bbb">${safe}</p><p><a style="color:#25f4ee" href="javascript:history.back()">Go back</a></p></body>`);
@@ -299,6 +301,12 @@ function sendError(res, err, asHtml) {
 }
 
 // ---------- routes ----------
+// Daily report: anonymous counters (no links, no IPs) + current health
+router.get('/report', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(stats.report({ health: { ytdlp: ytdlp.BIN_PATH ? 'installed' : 'unknown', worker: worker.status(), warp: ytdlp.warpStatus(), jobs: running, queued: waiting.length } }));
+});
+
 router.get('/health', async (req, res) => {
     let ytdlpReady = false;
     try { await ytdlp.ensureYtDlp(); ytdlpReady = true; } catch (e) { /* not ready */ }
