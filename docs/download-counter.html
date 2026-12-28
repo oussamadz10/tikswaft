@@ -1,0 +1,63 @@
+<!--
+  TikSwaft live download counter, for the website (Netlify).
+  Paste this block where the counter should appear, for example under the "DOWNLOAD NOW" button.
+  It reads GET https://tikswaft.onrender.com/api/stats every 30 seconds (only while the tab is visible)
+  and stays hidden until the server says show: true (total >= COUNTER_MIN, 1000 by default).
+  Change data-label to translate the text; {n} is replaced by the number.
+-->
+<div id="swaft-counter" data-label="{n} videos downloaded with TikSwaft" hidden
+     style="margin:14px auto 0;font:600 15px/1.4 Arial,sans-serif;color:#bbb;text-align:center">
+  <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#25f4ee;margin-inline-end:6px;vertical-align:middle;animation:swaftPulse 2s infinite"></span>
+  <span class="swaft-counter-text"></span>
+</div>
+<style>@keyframes swaftPulse{0%,100%{opacity:1}50%{opacity:.3}}</style>
+<script>
+(function () {
+  var API = 'https://tikswaft.onrender.com/api/stats';
+  var box = document.getElementById('swaft-counter');
+  if (!box) return;
+  var text = box.querySelector('.swaft-counter-text');
+  var label = box.getAttribute('data-label') || '{n}';
+  var lang = document.documentElement.lang || undefined;
+  var shown = 0, timer = null;
+
+  function render(n) {
+    var parts = label.split('{n}');
+    text.textContent = '';
+    text.appendChild(document.createTextNode(parts[0] || ''));
+    var b = document.createElement('b');
+    b.style.color = '#fff';
+    b.textContent = Math.round(n).toLocaleString(lang);
+    text.appendChild(b);
+    text.appendChild(document.createTextNode(parts.slice(1).join('{n}')));
+  }
+
+  function animateTo(target) {
+    var from = shown, start = null, dur = from ? 1500 : 900;
+    if (target <= from) { shown = target; render(target); return; }
+    function step(t) {
+      if (!start) start = t;
+      var k = Math.min(1, (t - start) / dur);
+      render(from + (target - from) * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) requestAnimationFrame(step); else shown = target;
+    }
+    requestAnimationFrame(step);
+  }
+
+  function load() {
+    fetch(API)
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.show || typeof d.total !== 'number') { box.hidden = true; return; }
+        box.hidden = false;
+        animateTo(d.total);
+      })
+      .catch(function () { /* the server may be waking up: keep the last number */ });
+  }
+
+  function start() { if (!timer) { load(); timer = setInterval(load, 30000); } }
+  function stop() { clearInterval(timer); timer = null; }
+  document.addEventListener('visibilitychange', function () { document.hidden ? stop() : start(); });
+  if (!document.hidden) start();
+})();
+</script>

@@ -30,12 +30,20 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '100kb' }));
 app.use(require('./lib/stats').middleware);
+const counter = require('./lib/counter');
+app.use(counter.middleware);
 
 if (ffmpegInstaller.path) ffmpeg.setFfmpegPath(ffmpegInstaller.path);
 
 // Health check / wake-up ping (the website pings this when a page opens)
 app.get('/', (req, res) => res.json({ success: true, service: 'TikSwaft API' }));
 app.get('/healthz', (req, res) => res.send('ok'));
+
+// Public download counter shown live on the website (see lib/counter.js). Served from memory.
+app.get('/api/stats', limit({ name: 'stats', max: Number(process.env.RL_STATS || 300), windowMs: 10 * 60 * 1000 }), (req, res) => {
+    res.set('Cache-Control', 'public, max-age=15');
+    res.json(Object.assign({ success: true }, counter.snapshot()));
+});
 
 // ---------- rate limits (per visitor IP) ----------
 const TEN_MIN = 10 * 60 * 1000;
