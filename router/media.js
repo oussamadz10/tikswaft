@@ -304,7 +304,7 @@ function sendError(res, err, asHtml) {
 // Daily report: anonymous counters (no links, no IPs) + current health
 router.get('/report', (req, res) => {
     res.set('Cache-Control', 'no-store');
-    res.json(stats.report({ health: { ytdlp: ytdlp.BIN_PATH ? 'installed' : 'unknown', worker: worker.status(), warp: ytdlp.warpStatus(), jobs: running, queued: waiting.length } }));
+    res.json(stats.report({ health: { ytdlp: ytdlp.BIN_PATH ? 'installed' : 'unknown', worker: worker.status(), warp: ytdlp.warpStatus(), tikwm: require('../lib/tikwm').status(), jobs: running, queued: waiting.length } }));
 });
 
 router.get('/health', async (req, res) => {

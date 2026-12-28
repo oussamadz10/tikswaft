@@ -11,6 +11,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { detectPlatform } = require('../lib/resolvers');
 const { capStream } = require('../lib/limits');
+const tikwmQueue = require('../lib/tikwm');
 
 if (ffmpegInstaller.path) ffmpeg.setFfmpegPath(ffmpegInstaller.path);
 
@@ -48,10 +49,16 @@ function trimArgs(startTime, duration) {
 }
 
 // Ask tikwm for the post; returns its data block or throws
+// (through the shared fair queue: tikwm allows 1 request/second for the whole server, see lib/tikwm.js)
 async function tikwm(tiktokUrl) {
-    const r = await axios.get('https://www.tikwm.com/api/', { params: { url: tiktokUrl }, timeout: 20000 });
-    if (!r.data || !r.data.data) throw Object.assign(new Error('Video not found'), { status: 400 });
-    return r.data.data;
+    let d;
+    try { d = await tikwmQueue.get(tiktokUrl, { maxWaitMs: 30000 }); }
+    catch (e) {
+        if (e.status === 503) throw e;
+        throw Object.assign(new Error('Video not found'), { status: 400 });
+    }
+    if (!d) throw Object.assign(new Error('Video not found'), { status: 400 });
+    return d;
 }
 
 // Download a URL to a file with a size limit
@@ -74,6 +81,7 @@ async function streamTo(res, url, maxBytes, headers) {
 
 function fail(res, e, text) {
     if (e && e.status === 400) return res.status(400).send(e.message);
+    if (e && e.status === 503) { res.set('Retry-After', '5'); return res.status(503).send(e.message); }
     console.error('[tiktok] ' + (e && e.message));
     if (!res.headersSent) res.status(e && e.status === 413 ? 413 : 500).send(text || 'Error');
 }
@@ -223,6 +231,7 @@ router.get('/images-web', async (req, res) => {
         }
     } catch (error) {
         console.error('[images-web] ' + error.message);
+        if (error.status === 503) { res.set('Retry-After', '5'); return res.status(503).json({ error: error.message }); }
         res.status(error.status === 400 ? 404 : 500).json({ error: error.status === 400 ? 'Data not found' : 'Error fetching images' });
     }
 });

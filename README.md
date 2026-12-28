@@ -22,6 +22,7 @@ Backend of **[TikSwaft](https://tikswaft.com/)**, a free online downloader for T
 - **[yt-dlp](https://github.com/yt-dlp/yt-dlp)** is downloaded as a standalone binary at install time and updated at every start.
 - Each platform also has a lightweight fallback: tikwm (TikTok), vxtwitter / fxtwitter (X), Pinterest resource and widget APIs, the Instagram embed page, the Facebook page and the RedNote note page.
 - **ffmpeg** handles MP3 conversion, muting and trimming.
+- **TikTok** goes through one fair queue for tikwm (`lib/tikwm.js`): 1 call per ~1.1 s for the whole server, visitors take turns, the same link is answered from a 5-minute cache. Photo posts (`/photo/`) wait in that queue (yt-dlp can't read them); videos use yt-dlp when the queue is long.
 
 ### API
 
@@ -65,6 +66,7 @@ Legacy TikTok routes used by the Android app are served at `/` and `/api/tiktok`
 | `GROQ_API_KEY` | Groq key, used when no Gemini key is set (the tool stays off without a key) |
 | `AI_DAILY_PER_IP`, `AI_MAX_SECONDS`, `AI_DAILY_GLOBAL`, `AI_MAX_JOBS` | AI limits (defaults 5 / 900 / 1500 / 2) |
 | `GEMINI_MODEL`, `GROQ_STT_MODEL`, `GROQ_TEXT_MODEL` | Override the models |
+| `TIKWM_INTERVAL_MS`, `TIKWM_PER_IP`, `TIKTOK_YTDLP_MAX` | TikTok: gap between tikwm calls (default 1100 ms; tikwm allows 1/s per server), links one visitor may queue at once (5), parallel yt-dlp TikTok lookups when tikwm is busy (2) |
 
 ## Run locally
 
