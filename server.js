@@ -15,7 +15,7 @@ app.disable('x-powered-by');
 // Only our own pages may call the API from a browser. Requests without an Origin
 // (Android app, direct download links, curl) and the app's file:// pages ("null") stay allowed.
 const ORIGINS = (process.env.CORS_ORIGINS || 'https://tikswaft.com,https://www.tikswaft.com').split(',').map((s) => s.trim()).filter(Boolean);
-const ORIGIN_RE = /^(https:\/\/[a-z0-9-]+--tikswaft\.netlify\.app|https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/i;
+const ORIGIN_RE = /^(https:\/\/([a-z0-9-]+--)?(tikswaft|cool-dragon-5102a0)\.netlify\.app|https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/i;
 app.use(cors({
     exposedHeaders: ['Content-Disposition'],
     origin(origin, cb) {
